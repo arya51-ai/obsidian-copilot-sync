@@ -1,44 +1,34 @@
 # obsidian-copilot-sync
 
-Convert your GitHub Copilot Chat conversations into a searchable, linked knowledge base in Obsidian. Zero external dependencies — pure Python, reads exported JSON files from VS Code.
+obsidian-copilot-sync converts exported GitHub Copilot Chat JSON files into markdown notes in an Obsidian vault.
 
----
+The script is pure Python and uses no third-party packages. You export each chat from VS Code, then point the script at that folder.
 
-## What it does
+## What you need
 
-- Reads exported Copilot Chat JSON files from a folder you point it at
-- Converts each session to a markdown note organized by project and date
-- Classifies by project using keyword scoring (title 3×, body 1×) — no API calls
-- Incremental: only new or changed exports are written on each run
-- Optional selective sync — only save sessions you tag with `#vault`
+- Python 3 (stdlib only)
+- Copilot Chat sessions exported from VS Code as `.json`
+- An Obsidian vault path
 
----
+## Run
 
-## Quick start
+1. In VS Code, open the Copilot Chat panel, click `...`, choose Export Chat, and save the file as `.json` in a folder such as `~/copilot-exports`. Repeat for each session you want in the vault.
 
-### 1. Export from VS Code
-
-In VS Code, open the Copilot Chat panel → click `...` → **Export Chat...** → save as `.json` to a folder (e.g. `~/copilot-exports`).
-
-Do this for each session you want to sync.
-
-### 2. Clone
+2. Clone the repo.
 
 ```bash
 git clone https://github.com/arya51-ai/obsidian-copilot-sync.git
 cd obsidian-copilot-sync
 ```
 
-### 3. Configure
-
-Edit the top of `sync.py`:
+3. Edit the top of `sync.py`.
 
 ```python
 VAULT              = Path.home() / "MyVault"        # your Obsidian vault
 COPILOT_EXPORT_DIR = Path.home() / "copilot-exports" # folder of exported .json files
 ```
 
-### 4. Set up your projects
+4. Set the project list.
 
 ```python
 PROJECTS = [
@@ -49,12 +39,12 @@ PROJECTS = [
 ]
 ```
 
-- `label` — display name in the vault
-- `hub` — optional memory note to link to (filename without `.md`), or `None`
-- `tag` — Obsidian tag for filtering
-- `kw` — keywords for auto-classification (title match = 3×, body = 1×)
+- `label` is the display name in the vault
+- `hub` is an optional memory note to link (filename without `.md`), or `None`
+- `tag` is the Obsidian tag used for filtering
+- `kw` are the keywords for auto-classification (a title match scores 3x, a body match scores 1x)
 
-### 5. Run
+5. Run the sync.
 
 ```bash
 python3 sync.py
@@ -66,11 +56,18 @@ Copilot: 12 exports scanned | 3 new/updated
 Total notes: 12
 ```
 
----
+## What a run produces
+
+- One markdown note per exported session, filed by project and date
+- A project label from keyword scoring, with no API calls
+- Writes limited to new or changed exports
+- Optional selective sync for sessions that contain `#vault`
+
+Drop new exports into `COPILOT_EXPORT_DIR` and run sync again, or use the schedule below. Traffic is one way, from the export files into Obsidian.
+
+The same vault can also be used by [obsidian-vault-sync](https://github.com/arya51-ai/obsidian-vault-sync). Claude notes are tagged `claude/conversation`. Copilot notes are tagged `copilot/conversation`.
 
 ## Auto-sync
-
-Drop new exports into `COPILOT_EXPORT_DIR` and run sync — or put it on a cron/launchd schedule to pick up new files automatically.
 
 ### macOS (launchd)
 
@@ -104,11 +101,9 @@ launchctl load ~/Library/LaunchAgents/com.obsidian.copilot-sync.plist
 */30 * * * * python3 /path/to/obsidian-copilot-sync/sync.py >> ~/.copilot-vault-sync.log 2>&1
 ```
 
----
-
 ## Selective sync
 
-Only want to keep sessions worth saving? Include `#vault` anywhere in a conversation:
+To keep only sessions you mark, include `#vault` anywhere in the conversation:
 
 ```python
 # sync.py
@@ -116,15 +111,14 @@ SELECTIVE_MODE = True
 VAULT_TAG      = "#vault"
 ```
 
-Exports without the tag are tracked (so they aren't re-checked) but no note is written.
-
----
+Exports without the tag are tracked, so they are not re-checked unless they change. No note is written for them.
 
 ## Supported export formats
 
-The reader handles two formats VS Code produces:
+The reader handles two formats VS Code produces.
 
-**Format 1 — VS Code Chat export** (`requests` array):
+Format 1, VS Code Chat export (`requests` array):
+
 ```json
 {
   "sessionId": "abc123",
@@ -138,7 +132,8 @@ The reader handles two formats VS Code produces:
 }
 ```
 
-**Format 2 — raw message array** (`role`/`content` pairs):
+Format 2, raw message array (`role` and `content` pairs):
+
 ```json
 [
   {"role": "user", "content": "why is my JWT expiring early?"},
@@ -146,9 +141,7 @@ The reader handles two formats VS Code produces:
 ]
 ```
 
-If your export looks different, open an issue with a redacted sample.
-
----
+If an export matches neither shape, open an issue with a redacted sample. JetBrains and other IDEs use a different export layout, so they are outside this reader.
 
 ## Vault structure
 
@@ -165,30 +158,11 @@ MyVault/
     └── manifest.json
 ```
 
----
-
 ## Troubleshooting
 
-**"No .json files in COPILOT_EXPORT_DIR"**
-Make sure you exported from VS Code as `.json` (not markdown). The export button is in the `...` menu at the top of the Copilot Chat panel.
+**"No .json files in COPILOT_EXPORT_DIR".** Export from VS Code as `.json`, not markdown. The export action is in the `...` menu at the top of the Copilot Chat panel.
 
-**"Unrecognized format"**
-Open an issue and paste a redacted sample of the JSON. The reader handles two known formats — if Copilot changed theirs, we'll add support.
-
----
-
-## FAQ
-
-**Does it sync to Copilot, or only from Copilot?**
-One-way only: Copilot → Obsidian.
-
-**Does it work with Copilot in JetBrains / other IDEs?**
-Not yet — the export format varies. If you can share a sample export from JetBrains, open an issue.
-
-**Can I use this alongside obsidian-vault-sync (Claude)?**
-Yes. Point both at the same Obsidian vault. Sessions get tagged separately (`claude/conversation` vs `copilot/conversation`) so they don't conflict.
-
----
+**"Unrecognized format".** Open an issue and paste a redacted sample of the JSON. The reader currently accepts the two shapes above.
 
 ## License
 
